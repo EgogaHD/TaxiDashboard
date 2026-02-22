@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Taxi Dispatch - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <nav class="bg-gray-900 text-white p-4 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold tracking-wider">🚕 Dispatch<span class="text-yellow-400">Panel</span></h1>
+            <button onclick="fetchData()" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded shadow transition">Neu laden</button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto mt-8 px-4">
+        
+        <h2 class="text-xl font-bold text-gray-700 mb-4 border-b pb-2">Aktueller Fahrer-Status</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-10" id="driversContainer">
+            <p class="text-gray-500">Lade Fahrer...</p>
+        </div>
+
+        <h2 class="text-xl font-bold text-gray-700 mb-4 border-b pb-2">Fahrten Historie & Bewertungen</h2>
+        <div class="bg-white rounded-lg shadow-md overflow-hidden">
+            <table class="min-w-full leading-normal">
+                <thead class="bg-gray-800 text-white">
+                    <tr>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">ID</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Zeit</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Status</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Sterne</th>
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider">Feedback</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTableBody" class="text-gray-700">
+                    </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        // TRAGE HIER DEINE SERVER IP EIN!
+        const SERVER_URL = "http://34.107.112.38:3000/api/v1/admin/data";
+
+        async function fetchData() {
+            try {
+                const response = await fetch(SERVER_URL);
+                const data = await response.json();
+                renderDrivers(data.drivers);
+                renderOrders(data.orders);
+            } catch (error) {
+                console.error("Fehler beim Laden:", error);
+                alert("Verbindung zum Server fehlgeschlagen!");
+            }
+        }
+
+        function renderDrivers(drivers) {
+            const container = document.getElementById('driversContainer');
+            container.innerHTML = '';
+            
+            drivers.forEach(d => {
+                let statusColor = "bg-gray-300";
+                if(d.aktueller_status === "FREI") statusColor = "bg-green-500";
+                if(d.aktueller_status === "OFFLINE") statusColor = "bg-red-500";
+                
+                // Fahrer auf Fahrt
+                if(["ANGENOMMEN", "FAHRER_UNTERWEGS", "KUNDE_AUFGENOMMEN"].includes(d.aktueller_status)) {
+                    statusColor = "bg-yellow-400 text-gray-900";
+                }
+
+                container.innerHTML += `
+                    <div class="bg-white rounded-lg shadow p-4 flex flex-col items-center border-t-4 border-gray-900">
+                        <div class="h-16 w-16 rounded-full bg-gray-200 flex items-center justify-center text-2xl mb-2">👤</div>
+                        <h3 class="font-bold text-lg">${d.vorname} (ID: ${d.fahrer_id})</h3>
+                        <p class="text-sm text-gray-500 mb-3 font-mono border px-2 py-1 rounded bg-gray-50">${d.kennzeichen || 'Kein Auto'}</p>
+                        <span class="${statusColor} text-white text-xs font-bold px-3 py-1 rounded-full uppercase">
+                            ${d.aktueller_status}
+                        </span>
+                    </div>
+                `;
+            });
+        }
+
+        function renderOrders(orders) {
+            const tbody = document.getElementById('ordersTableBody');
+            tbody.innerHTML = '';
+
+            orders.forEach(o => {
+                const timeStr = new Date(o.bestell_zeit).toLocaleString('de-DE');
+                let starStr = o.bewertung ? '⭐'.repeat(o.bewertung) : '<span class="text-gray-400 italic">Keine</span>';
+                
+                let statusBadge = `<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded">${o.status}</span>`;
+                if(o.status === "ABGESCHLOSSEN") statusBadge = `<span class="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded">✅ ${o.status}</span>`;
+                if(o.status === "STORNIERT") statusBadge = `<span class="bg-red-100 text-red-800 text-xs font-semibold px-2 py-1 rounded">❌ ${o.status}</span>`;
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                        <td class="px-5 py-4 text-sm font-bold">#${o.auftrag_id}</td>
+                        <td class="px-5 py-4 text-sm">${timeStr}</td>
+                        <td class="px-5 py-4 text-sm">${statusBadge}</td>
+                        <td class="px-5 py-4 text-sm text-yellow-500">${starStr}</td>
+                        <td class="px-5 py-4 text-sm text-gray-600 italic">${o.kommentar || '-'}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Direkt beim Öffnen der Seite laden
+        window.onload = fetchData;
+    </script>
+</body>
+</html>
